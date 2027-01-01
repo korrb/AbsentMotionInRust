@@ -3,13 +3,11 @@
 From a fresh checkout to a running Android app and the release files. The project is a Kotlin/Compose user interface
 with a C++ engine on top of Skia, which is built from source.
 
-> macOS builds and the Debian CI build are supported. A fresh checkout still needs the SDK, NDK, JDK and native libraries described below.
+> This repository builds the Android app. A fresh checkout still needs the SDK, NDK, JDK and native libraries described below.
 
 ## 1. What you can build, and where
 
-The repository has one folder per platform: `shared/` (the Kotlin UI, the C++ engine, assets and texts every platform uses),
-`android/` (the Android app, Gradle module `:app`), `pc/` (the desktop layer shared by every desktop system), and `macos/`,
-`windows/` and `linux/` (what only that system uses). Each folder has a short README.
+The Android app uses `shared/` (the Kotlin UI, C++ engine, assets and texts) and `android/` (the Gradle module `:app`).
 
 The Android app (`android/`) builds to APKs for `arm64-v8a` in two flavours, `foss` and `compat`, plus `compat32`, the Compatible build for
 32-bit ARM (`armeabi-v7a`), and `foss` and `compat` once more for `x86_64` (Chromebooks with Intel or AMD chips) (section 6). The
@@ -64,8 +62,7 @@ Set `ANDROID_NDK` to the NDK directory if it is not at `~/Library/Android/sdk/nd
 | `third_party/rnnoise` | RNNoise (BSD-3-Clause), for noise reduction | Vendored copy in the tree. Meant to become a pinned submodule; the upstream commit is not recorded yet. |
 | `third_party/skia` | Skia | **Not in the repository** (git-ignored). Fetched by `tools/build_skia.sh`. |
 
-Nothing else needs to be fetched by hand. The iPhone and iPad build downloads Python for the Video Downloader by itself
-(`ios/python.sh`, see `ios/README.md`). The Whisper speech models and the AI Enhance and AI Smooth models are not part
+Nothing else needs to be fetched by hand. The Whisper speech models and the AI Enhance and AI Smooth models are not part
 of the build: the app downloads each one the first time it is used.
 
 ## 5. Skia

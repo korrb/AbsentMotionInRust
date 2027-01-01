@@ -26,8 +26,9 @@
 </p>
 
 AbsentMotion is a free, open-source alternative to CapCut and Alight Motion: a motion graphics, animation and video
-editor for Android phones, tablets and Chromebooks, iPhone and iPad, and Mac, Windows and Linux computers. Everything runs on your device and it works without
+editor for Android phones and tablets. For now, Android is the only supported platform. Everything runs on your device and it works without
 an internet connection. There is no subscription, no account and no advertising, and your projects never leave your device.
+Other platform versions are not included or supported in this repository.
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="The editor: a photo with a title on the timeline, keyframes shown as diamonds" width="280">
@@ -132,9 +133,9 @@ MP4, MOV, MKV or WebM video (H.264, HEVC, AV1, VP9 or APV, as the phone supports
 </details>
 
 <details>
-<summary><strong>Tablets, Chromebooks and computers</strong></summary>
+<summary><strong>Tablets and Chromebooks</strong></summary>
 
-Layouts for big tablet screens in portrait and landscape, with panels beside the preview. Chromebooks run the Android app, with their own files for Intel and AMD chips. There is a desktop version for Macs (Apple silicon and Intel), Windows and Linux (`.deb`, AppImage and `.tar.gz` for x86_64): the same editor, effects and export with a mouse timeline, right-click menus, keyboard shortcuts, Quick Effects search (Shift+Space) and drag and drop. The iPhone and iPad app is the same editor too, written in Swift with Liquid Glass, Photos, Files and the camera. **Edit from phone** opens the project from your computer on your phone over your own Wi-Fi, and an AI app can edit projects on a computer through MCP if you turn it on.
+Layouts for big tablet screens in portrait and landscape, with panels beside the preview. Chromebooks run the Android app, with their own files for Intel and AMD chips.
 
 </details>
 
@@ -155,7 +156,7 @@ English, English (UK), Indonesian, Hindi, Portuguese (Brazil), Portuguese (Portu
 
 ## Offline use
 
-AbsentMotion works fully offline and nothing in it depends on the internet. It only goes online for optional things you choose: the font library (you can also add your own fonts), downloading the models of the AI tools (background removal, captions and others), checking for updates, and the Video Downloader. **Edit from phone** only uses your own Wi-Fi.
+AbsentMotion works fully offline and nothing in it depends on the internet. It only goes online for optional things you choose: the font library (you can also add your own fonts), downloading the models of the AI tools (background removal, captions and others), checking for updates, and the Video Downloader.
 
 ## Requirements
 
@@ -167,94 +168,6 @@ without Optical flow High, AI Smooth, AI Enhance and AI background removal 2.0.
 There are two builds: `foss`, which contains no Google libraries at all, and `compat`, the Compatible build of `foss`
 (with a 32-bit file). The `play` build ended with 4.4; Play installs move to `foss` when they update.
 
-The desktop version runs on Macs with Apple silicon (`-macos-arm64.dmg`) or an Intel chip (`-macos-x64.dmg`) from macOS 11, on 64-bit Windows 10 and 11 with an Intel or AMD chip (`-windows-x64-setup.exe`), and on Linux (`.deb`, AppImage and `.tar.gz`, `x86_64`) with glibc 2.35 or newer: Ubuntu 22.04, Debian 12 and later. iPhones and iPads need iOS or iPadOS 17 or newer.
-
-## Install on a Mac
-
-Download `AbsentMotion-*-macos-arm64.dmg` for a Mac with Apple silicon (M1 or newer) or `AbsentMotion-*-macos-x64.dmg` for
-a Mac with an Intel chip, open it and drag AbsentMotion into Applications.
-
-The app is not notarised by Apple, so the first time macOS says it cannot check it. Click **Done**, open **System
-Settings** > **Privacy & Security**, scroll down to the message about AbsentMotion, click **Open Anyway** and confirm.
-Or, after moving the app into Applications, run this once in Terminal instead of going through Settings:
-
-```sh
-sudo xattr -dr com.apple.quarantine "/Applications/AbsentMotion.app"
-```
-
-After that it starts like any other app. Updates are offered inside the app: **Settings** > **Updates** > **Download update** > **Install and restart** replaces the app in place and opens it again (the app has to sit in a folder you can write to, such as Applications; otherwise the disk image opens as before).
-
-## Install on Windows
-
-Download `AbsentMotion-*-windows-x64-setup.exe` and open it. If your browser says the file isn't commonly downloaded, choose to
-keep it. It installs for your user only, without administrator rights, and adds AbsentMotion to the Start menu and the
-desktop. The installer is not signed, so Windows may say it protected your PC: click **More info**, then **Run anyway**. The first start after installing can take a little longer while Windows checks
-the new files. Remove it in **Settings** > **Apps**; your projects stay. Updates are offered inside the app: **Settings** > **Updates** > **Download update** > **Install and restart** saves your project, installs the new version for your user and opens it again.
-
-## Install on iPhone and iPad
-
-Download `AbsentMotion-*-ios.ipa` on an iPhone or iPad with iOS or iPadOS 17 or newer. It is the same app, and an
-iPad with a keyboard or mouse shows the layout of the computers. The file is not from the App Store,
-so install it with a sideloading app such as AltStore, SideStore, Sideloadly or Feather.
-
-## Install on Linux
-
-Every release has three Linux files, for `x86_64`. They need glibc 2.35 or newer: Ubuntu 22.04, Debian 12,
-Linux Mint 21, Fedora 36 or newer, and current Arch, Manjaro, EndeavourOS and openSUSE Tumbleweed. Pick one:
-
-**AppImage** (any distribution, nothing to install):
-
-    chmod +x AbsentMotion-*-linux-x86_64.AppImage
-    ./AbsentMotion-*-linux-x86_64.AppImage
-
-AppImages need FUSE 2. On Ubuntu 22.04 and Debian install it with `sudo apt install libfuse2` (Ubuntu 24.04 and later:
-`libfuse2t64`). Without FUSE, start it with `./AbsentMotion-*.AppImage --appimage-extract-and-run`.
-
-**`.deb`** (Ubuntu, Debian, Linux Mint, Pop!_OS, Zorin OS):
-
-    sudo apt install ./AbsentMotion-*-linux-x86_64.deb
-
-It adds AbsentMotion to the app menu. Remove it with `sudo apt remove absentmotion`. The app updates itself from **Settings** > **Updates** > **Install and restart**; the system asks for your password once.
-
-**`.tar.gz`** (Arch, Manjaro, EndeavourOS, Fedora, openSUSE and any other distribution). It installs for your user only,
-without root:
-
-    tar -xzf AbsentMotion-*-linux-x86_64.tar.gz
-    ./AbsentMotion/install.sh
-
-This copies the app to `~/.local/opt/absentmotion` and adds a menu entry, the icon, the `.absproj` file type and the
-command `absentmotion` (in `~/.local/bin`). Remove it with `~/.local/opt/absentmotion/install.sh --uninstall`; your projects
-stay. The app updates itself from **Settings** > **Updates** > **Install and restart**; or unpack the new version and run its `install.sh` again. An AppImage also replaces itself in place when its folder is writable.
-
-Almost every desktop already has the libraries AbsentMotion needs. If it does not start, install them:
-
-- Arch, Manjaro, EndeavourOS: `sudo pacman -S --needed alsa-lib fontconfig freetype2 libglvnd libx11 libxext libxi libxrender libxtst zlib`
-- Fedora: `sudo dnf install alsa-lib fontconfig freetype libglvnd-glx libX11 libXext libXi libXrender libXtst zlib`
-- openSUSE: `sudo zypper install libasound2 fontconfig libfreetype6 libGL1 libX11-6 libXext6 libXi6 libXrender1 libXtst6 libz1`
-- Debian, Ubuntu, Mint: `sudo apt install libasound2 libfontconfig1 libfreetype6 libgl1 libx11-6 libxext6 libxi6 libxrender1 libxtst6 zlib1g` (on Ubuntu 24.04 and later and Mint 22, write `libasound2t64` instead of `libasound2`)
-
-Optional, for speed: a Vulkan driver for your graphics card (Mesa's, or NVIDIA's own driver) makes previews and exports
-faster; without one AbsentMotion draws on the processor. A VA-API driver (Intel: `intel-media-driver`, AMD: Mesa's VA-API
-driver) lets it decode and export video on the graphics card. Sound plays through ALSA, PulseAudio or PipeWire.
-
-On another chip or an older system, build it from source ([`docs/BUILD.md`](docs/BUILD.md), section 9).
-
-**If something goes wrong**
-
-- *The window is blank or grey on Wayland.* AbsentMotion runs through XWayland, which GNOME, KDE Plasma and most Wayland
-  desktops start by themselves; install `xwayland` if yours does not. On tiling window managers (sway, Hyprland, i3) the
-  menu entry and the `absentmotion` command already set `_JAVA_AWT_WM_NONREPARENTING=1`; set it yourself if you start
-  `bin/AbsentMotion` directly.
-- *Everything is too small or too big.* AbsentMotion follows `GDK_SCALE` and your desktop's `Xft.dpi` font setting. To pick
-  a size yourself: `JAVA_TOOL_OPTIONS=-Dsun.java2d.uiScale=1.5 absentmotion`.
-- *Previews are slow, or AbsentMotion says the graphics card could not be used.* Install or update the Vulkan driver
-  (`vulkaninfo --summary` shows whether one works). If the graphics driver crashes the app, start it with
-  `AM_SOFTWARE_RENDER=1 absentmotion` to draw on the processor.
-- *Exports say they use the software encoder.* Install the VA-API driver; `vainfo` should list `VAEntrypointEncSlice`. With
-  two graphics cards, choose one with `AM_VAAPI_DEVICE=/dev/dri/renderD129 absentmotion`.
-- *Open and save dialogs do not appear.* They use the desktop portal (`xdg-desktop-portal` with the GNOME, KDE or GTK
-  part), or `zenity` or `kdialog`. Install one of them.
-- *No sound.* Without a sound device, playback is silent; exports still contain the sound.
 
 ## Roadmap
 
@@ -285,28 +198,8 @@ AbsentMotion can open scene XML files and `.amproj` packages exported from Aligh
 
 ## Building
 
-The code has one folder per platform: `shared/` (the code every platform runs: the Kotlin and Compose UI, the C++ engine on top
-of Skia, effects and texts), `android/` (the phone app, built with Gradle from the root), `pc/` (the desktop app, built with
-`cd pc && ./gradlew createDistributable`), and `macos/`, `windows/` and `linux/` for each desktop system. Skia is built from
-source. See [`docs/BUILD.md`](docs/BUILD.md).
-
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
-[SignPath Foundation](https://signpath.org/).
-
-- **Status:** releases are not signed yet. Signing starts with the first release after SignPath Foundation has issued the
-  project's certificate.
-- **What is signed:** the Windows files built from this repository by its
-  [GitHub Actions workflow](.github/workflows/windows.yml): the app launcher
-  `AbsentMotion.exe`, the engine `amdesktop.dll`, the updater `AbsentMotionSetup.exe` and the setup program
-  (`-windows-x64-setup.exe`). Files made by other projects that ship inside the app are not signed with this certificate:
-  the Java runtime's files are signed by JetBrains and Microsoft, and Skiko's `skiko-windows-x64.dll` (JetBrains) comes
-  unsigned from its project.
-- **Committers and reviewers:** the [repository](https://github.com/Comett1225/AbsentMotion) owner. Changes from anyone else
-  come as pull requests and are reviewed by the owner before they are merged.
-- **Approvers:** the repository owner approves every release signing request by hand.
-- **Privacy:** see the [privacy policy](PRIVACY.md) and the [code signing page](https://absentmotion.com/code-signing.html).
+The Android app is in `android/`, with shared Kotlin UI, C++ engine code and assets under `shared/`. The app is built with Gradle
+from the root. Skia is built from source. See [`docs/BUILD.md`](docs/BUILD.md).
 
 ## Contributing and security
 
