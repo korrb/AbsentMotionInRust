@@ -1,0 +1,11 @@
+[workspace]
+resolver = "3"
+members = [
+    "am_easing",
+    "am_frames",
+    "am_particles",
+    "am_warp",
+    "am_textanim",
+    "am_cutout",
+    "am_audio_dsp",
+]
