@@ -17,8 +17,10 @@ New third-party code or data needs a compatible licence and an entry in `THIRD_P
 
 ## Building and checking
 
-Setup is in [`docs/BUILD.md`](docs/BUILD.md). Run `tools/check.sh` before a pull request: it compiles every flavour and runs
-the unit tests. `tools/release.sh [patch|minor|major]` builds the release APKs.
+Setup is in [`docs/BUILD.md`](docs/BUILD.md). On a supported macOS or Linux build host, run `tools/check.sh` before a pull request:
+it compiles every Android flavour and runs the unit tests. In Termux, run `sh tools/check.sh --termux` for static checks and Rust
+workspace unit tests; that mode does not build APKs or run native or Android unit tests.
+`tools/release.sh [patch|minor|major]` builds the release APKs.
 
 ## Code
 

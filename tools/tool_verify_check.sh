@@ -21,8 +21,6 @@ refused "$root" -PtoolVerificationOff=true :app:assembleFossRelease --dry-run
 refused "$root" -PtoolVerificationOff=true :app:bundleFossRelease --dry-run
 refused "$root" -PtoolVerificationOff=true :app:assembleCompatRelease --dry-run
 refused "$root" -PtoolVerificationOff=true assemble --dry-run
-refused "$root/pc" -PtoolVerificationOff=true createDistributable --dry-run
-refused "$root/pc" -PtoolVerificationOff=true packageAmpack --dry-run
 gradle "$root" -PtoolVerificationOff=true :app:assembleFossDebug --dry-run > "$log" 2>&1 || { echo "FAIL: the developer build was refused"; tail -20 "$log"; exit 1; }
 echo "ok: developer build allowed"
 gradle "$root" -q -PtoolVerificationOff=true :app:generateFossDebugBuildConfig

@@ -682,7 +682,7 @@ The app refuses a logo that breaks these rules ("The tool's logo.svg isn't a pla
 
 ## Testing your tool
 
-**AbsentMotion Tester** is the latest AbsentMotion with tool verification off, for Android, Mac and Windows. Download it from
+**AbsentMotion Tester** is the latest Android build of AbsentMotion with tool verification off. Download it from
 [AbsentMotion-Testing](https://github.com/Comett1225/AbsentMotion-Testing/releases). It is a separate app next to
 AbsentMotion, with its own projects and settings. Then:
 
@@ -691,13 +691,12 @@ AbsentMotion, with its own projects and settings. Then:
 - Everything else works as for a signed tool: permissions, limits, one undo step.
 - AbsentMotion itself still refuses unsigned tools ("This tool is not signed by AbsentMotion.").
 
-The tester apps are built from this repository with `-PtesterBuild=true` on release builds (Android `assembleFossRelease`, computers `packageDmg` or `createRelease`).
+The tester APK is built from this repository with `-PtesterBuild=true` on the `assembleFossRelease` task.
 
-A **developer build** of either app also has verification off:
+A **developer build** of either Android app also has verification off:
 
 ```sh
 ./gradlew :app:installFossDebug -PtoolVerificationOff=true
-cd pc && ./gradlew run -PtoolVerificationOff=true
 ```
 
 It shows "Tool verification is off: tools are not checked and may be unsafe." when it starts. Release and packaged builds refuse

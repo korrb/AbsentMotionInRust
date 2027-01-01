@@ -15,7 +15,8 @@ for arg in "$@"; do
     case "$arg" in
         --quick) mode=quick ;;
         --full) mode=full ;;
-        *) echo "usage: tools/check.sh [--quick|--full]   (quick: one flavour, desktop compile; full: all flavours, lint, API floor, desktop tests)" >&2; exit 2 ;;
+        --termux) mode=termux ;;
+        *) echo "usage: tools/check.sh [--quick|--full|--termux]   (quick: one Android flavour; full: all Android flavours, lint and API floor; termux: static checks only)" >&2; exit 2 ;;
     esac
 done
 failed=0
@@ -87,7 +88,6 @@ ui-contract|python3 tools/ui_contract_check.py|update the contract or the UI
 remaining-contract|python3 tools/remaining_contract_check.py|update the contract or the code
 tool-regressions|python3 tools/bug_regression_check.py|the tool scripts regressed
 tier|python3 tools/compat/tier_check.py|gate the feature with Tier.has or Tier.choice (shared/kotlin/app/absentmotion/Tier.kt)
-parity|python3 tools/parity_check.py|list the gap in tools/parity.json (desktop) or tools/parity_ios.json (iPhone), or build the feature; for a changed screen update the Swift file, then run python3 tools/parity_check.py --accept-ios <path>
 cutout-clean|sh tools/cutout_clean.sh|the cut-out clean-up host test
 textanim|sh tools/textanim.sh|the text animation host tests
 particles|sh tools/particles.sh|the particle host tests
@@ -96,13 +96,21 @@ easing|python3 tools/easing_check.py|the easing curves against their reference s
 tool-wasm|sh tools/tool_wasm.sh|the custom tools WebAssembly interpreter host tests
 host-engine|if [ -f third_party/skia/out/mac-v2-2-arm64/libskia.a ]; then sh tools/render_bench/build.sh >/dev/null && build/render_bench/current/engine_test && python3 tools/pieces3d_check.py && python3 tools/crossing_check.py && python3 tools/puppet_check.py && python3 tools/crop_check.py && python3 tools/motionblur_check.py && python3 tools/rays_check.py; else echo 'skipped: the host Skia build (third_party/skia/out/mac-v2-2-arm64) is missing'; fi|the engine, 3D pieces, crossing layers, Puppet Pin, Crop, Motion Blur and Rays checks against the host engine"
 
-printf '== Static checks and host tests (in the background)\n'
+if [ "$mode" = termux ]; then
+    CHECKS=$(printf '%s\n' "$CHECKS" | grep -Ev '^(shaders|cutout-clean|textanim|particles|warp|easing|tool-wasm|host-engine)\|')
+    CHECKS="$CHECKS
+rust|cd shared/rust && cargo test --workspace --locked|install Rust and Cargo to test the Rust workspace"
+    printf '== Termux: static checks and Rust unit tests (native and Android build checks are not run)\n'
+else
+    printf '== Static checks and host tests (in the background)\n'
+fi
 while IFS='|' read -r name command hint; do
     ( sh -c "$command" >"$status/$name.log" 2>&1; echo $? >"$status/$name" ) &
 done <<EOF
 $CHECKS
 EOF
 
+if [ "$mode" != termux ]; then
 printf '\n== Host libraries the unit tests load: audio effects, pivot engine, motion tracker\n'
 lock android
 sh tools/audio_dsp.sh --lib >"$status/audio-dsp.log" 2>&1 &
@@ -147,16 +155,7 @@ else
         cat "$dir/page-size-compat32.log"
     fi
 fi
-
-lock desktop
-if [ "$mode" = quick ]; then
-    printf '\n== Desktop: compile\n'
-    (cd pc && ./gradlew compileKotlin compileTestKotlin -q) >"$status/desktop.log" 2>&1 || { excerpt '^e: |error:' "$status/desktop.log"; fail "desktop compile (full output: $dir/desktop.log)"; }
-else
-    printf '\n== Desktop: compile and tests\n'
-    (cd pc && ./gradlew test -q) >"$status/desktop.log" 2>&1 || { excerpt '^e: |error:|FAILED|Test.*>' "$status/desktop.log"; fail "desktop compile or tests (full output: $dir/desktop.log)"; }
 fi
-unlock
 
 wait
 static_failed=0
@@ -171,7 +170,11 @@ done <<EOF
 $CHECKS
 EOF
 cp "$status"/*.log "$dir"/ 2>/dev/null
-[ "$static_failed" = 1 ] && fail "static checks or host tests (logs in $dir)"
+if [ "$static_failed" = 1 ]; then
+    if [ "$mode" = termux ]; then fail "static checks or Rust tests (logs in $dir)"
+    else fail "static checks or host tests (logs in $dir)"
+    fi
+fi
 
 elapsed=$(( $(date +%s) - start ))
 if [ "$failed" -gt 0 ]; then
@@ -182,4 +185,8 @@ if [ -n "$skipped" ]; then
     printf '\ncheck.sh: the full check is INCOMPLETE after %ss (skipped:%s), so it is not a release check: build what the skipped: lines above name, then run it again.\n' "$elapsed" "$skipped" >&2
     exit 3
 fi
-printf '\ncheck.sh: all %s checks passed in %ss; the app compiles and the tests pass.\n' "$mode" "$elapsed"
+if [ "$mode" = termux ]; then
+    printf '\ncheck.sh: Termux static checks and Rust unit tests passed in %ss; the Android build and tests were not run.\n' "$elapsed"
+else
+    printf '\ncheck.sh: all %s checks passed in %ss; the app compiles and the tests pass.\n' "$mode" "$elapsed"
+fi

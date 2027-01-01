@@ -8,12 +8,14 @@ with a C++ engine on top of Skia, which is built from source.
 ## 1. What you can build, and where
 
 The Android app uses `shared/` (the Kotlin UI, C++ engine, assets and texts) and `android/` (the Gradle module `:app`).
+`shared/rust/` contains a separate Cargo workspace; its Rust crates are unit-tested independently and are not linked into the Android APK build.
 
 The Android app (`android/`) builds to APKs for `arm64-v8a` in two flavours, `foss` and `compat`, plus `compat32`, the Compatible build for
 32-bit ARM (`armeabi-v7a`), and `foss` and `compat` once more for `x86_64` (Chromebooks with Intel or AMD chips) (section 6). The
 maintainer builds it on macOS (Apple silicon).
 
 The build scripts support macOS and Linux with the Android NDK. CI builds the unsigned `foss` APK on Debian. Windows hosts are not supported.
+Termux can run the static checks and Rust workspace unit tests described in section 7, but APK builds and native host tests are not covered by that mode.
 
 ## 2. Disk space
 
@@ -30,6 +32,7 @@ About 15 GB free (Skia with its dependencies, the Gradle cache, the Android SDK 
 | Ninja | any recent (1.13 used) | Skia (`ninja` must be on `PATH`). |
 | Python | 3 | The Skia dependency sync and the helper scripts in `tools/`. `tools/check.sh` also needs the packages `numpy`, `Pillow` and `fontTools`. |
 | C++ compiler | `clang++` (the Xcode command line tools, or the `clang` package) | The host tests in `tools/check.sh`. |
+| Rust and Cargo | stable | The Rust workspace tests in Termux check mode (`tools/check.sh --termux`). |
 | git | system | Fetching Skia and its dependencies. |
 
 The Gradle wrapper downloads **Gradle 9.8.2** itself. The build files pin the Android Gradle Plugin 9.4.1, Kotlin 2.4.21
@@ -208,22 +211,20 @@ The signing helper uses each APK's manifest minimum Android version and build-to
 
 ## 7. Checking a change, and releases
 
-`tools/check.sh [--quick|--full]` is the check to run before every commit; without an argument it is the full one. Both modes start, in the
-background, the static checks (generated files up to date, translations, effect lint, every effect shader compiles, no comments, the publish
-check, UI contracts, tool regressions, feature parity) and the host tests of the C++ code (cut-out clean-up, text animation, particles, warp,
-easing, and on a Mac with the host Skia build the 3D pieces, crossing layers, Puppet Pin, Crop and Rays checks, which share one engine build in
-`build/render_bench/current` that only compiles what changed). Both also build the three host libraries the unit tests load
-(`tools/audio_dsp.sh --lib`, `tools/pivot.sh --lib`, `tools/tracker_check.sh --lib`). `--quick` then compiles `foss`, runs its unit tests and
-compiles the desktop app. `--full` compiles `foss`, `compat` and `compat32`, runs the foss and compat unit tests and lint, checks the native API
-floor and page alignment of the release libraries (when they are not built it ends as INCOMPLETE with exit code 3) and runs the desktop tests.
-Logs are in `build/check/`. Two runs can work in the same folder at the same time: each keeps its own results, and the second waits
-while the first runs its Gradle build (a second Gradle build in the same folder deletes class files the first one is using). A check that cannot run on this machine prints a line that starts
-with `skipped:` (the shader check needs `tools/sksl_check/build.sh` once, the publish check needs the private word list); in `--full`
-any skipped check except the publish check ends it as INCOMPLETE with exit code 3.
+On a supported macOS or Linux build host, `tools/check.sh [--quick|--full]` is the check to run before every commit; without an argument it is the full one. Both modes run the static checks (generated files up to date, translations, effect lint, comments, publish check, UI contracts, tool regressions and feature-tier checks), C++ host tests, and build the three host libraries the unit tests load (`tools/audio_dsp.sh --lib`, `tools/pivot.sh --lib`, `tools/tracker_check.sh --lib`). `--quick` then compiles `foss` and runs its unit tests. `--full` compiles `foss`, `compat` and `compat32`, runs the foss and compat unit tests and lint, then checks the native API floor and page alignment of the release libraries (when they are not built it ends as INCOMPLETE with exit code 3).
+
+On Termux, `sh tools/check.sh --termux` runs the static checks and Rust workspace unit tests; it does not compile APKs or run C++/native or Android unit tests. Install the dependencies first:
+
+```sh
+pkg install python python-pip python-pillow rust
+python -m pip install fonttools
+```
+
+Logs are in `build/check/`. Two non-Termux runs can work in the same folder at the same time: each keeps its own results, and the second waits while the first runs its Gradle build (a second Gradle build in the same folder deletes class files the first one is using). A check that cannot run on this machine prints a line that starts with `skipped:` (the shader check needs `tools/sksl_check/build.sh` once, the publish check needs the private word list); in `--full` any skipped check except the publish check ends it as INCOMPLETE with exit code 3.
 
 The unit test tasks name what the tests read as inputs (the shared assets and texts, `testdata/`, the 12 fps pictures, the host libraries,
 `version.properties`), so Gradle runs the tests again when one of those changes and skips them otherwise. A test that reads another file needs
-its own `inputs` line in `android/build.gradle.kts` or `pc/build.gradle.kts`.
+its own `inputs` line in `android/build.gradle.kts`.
 
 `tools/publish_check.sh` also refuses a commit or tag that is not signed as `AbsentMotion <noreply@absentmotion.invalid>` (commits made on
 GitHub's website carry GitHub as committer), an attribution line (`Co-Authored-By:`) in a commit or tag message, a link whose target names a
@@ -268,119 +269,3 @@ build; use an emulator for development checks. `python3 tools/device_matrix.py c
 the smoke, memory-pressure, engine, device export, audio export, export and speed checks on one emulator and writes a JSON
 report outside the repository; `status`, `create`, `boot`, `run`, `stop` and `clean` manage a matrix of arm64 emulators (Android 9,
 13, 14, 16, a tablet and Android 17 with 16 KB memory pages). `create` stops when less than 15 GB would stay free. RNNoise is still vendored and its upstream commit is not recorded.
-
-## 9. Desktop app (macOS and Windows; Linux built, desktop use untested)
-
-The desktop app compiles `shared/kotlin` with Compose Multiplatform (JDK 21) in its own Gradle build in `pc/`. The native
-library comes from `pc/native/CMakeLists.txt` plus the part for the running system (`macos/native/macos.cmake`,
-`windows/native/windows.cmake` or `linux/native/linux.cmake`); `pc`'s Gradle build runs `macos/build.sh`, `windows/build.ps1`
-or `linux/build.sh` for it. It needs Skia built for that system (section 5) and FFamp's codec
-libraries: `FFAMP_DEPS` points at the folder `third_party/FFamp/third_party/build_mac.sh`, `build_windows.sh` or
-`build_linux.sh` made (Linux x86_64 only for now), and on Windows and Linux NASM must be on `PATH` for the assembly of
-FFamp's H.264 decoder. The app reads, plays, exports and converts media with FFamp and has no FFmpeg; tests may use the
-`ffmpeg` and `ffprobe` programs on the build machine to make test files and judge results.
-
-    cd pc
-    ./gradlew run                    # start the app
-    ./gradlew test                   # desktop tests
-    ./gradlew createDistributable    # AbsentMotion.app / the Windows or Linux app folder
-
-**Linux.** `linux/Dockerfile` is the build machine: Ubuntu 24.04 with Temurin 21.0.13, clang 18, CMake, Ninja, patchelf,
-`dpkg-deb`, Xvfb, Mesa's software Vulkan driver (so the tests also run the Vulkan path) and appimagetool 1.9.1 with the AppImage
-type 2 runtime; every download is checked against its SHA-256. Use it on a Mac with Docker (arm64 natively; x64 with
-`--platform linux/amd64`, much slower) or run the same steps on an Ubuntu 24.04 machine. Without the Android SDK, point
-`AM_ANDROID_API` at the `android-api.jar` that `./gradlew -p pc androidApiJar` makes where the SDK is installed:
-
-    docker build -t am-linux linux
-    docker run --rm -v "$PWD:/src" -w /src -e AM_ANDROID_API=/src/<android-api.jar> am-linux sh -c '
-        linux/skia.sh &&
-        FFAMP_DEPS=/src/<FFamp libraries> ./gradlew -p pc test createDistributable packageDeb &&
-        linux/package.sh <version>'
-
-`linux/skia.sh` builds Skia with `linux/skia-args.gn` (Ganesh with Vulkan and OpenGL, fontconfig, Skia's own FreeType) into
-`third_party/skia/out/linux-arm64` or `out/linux-x64` (about 175 MB; about 25 minutes in Docker on an Apple-silicon Mac).
-It needs the pinned Skia source with its dependencies, as `tools/build_skia.sh` leaves `third_party/skia` (or
-any such checkout through `SKIA_DIR`), and applies the patches in `tools/skia-patches` the same way that script does (the
-source can be read-only when `SKIA_OUT` points elsewhere and the patches are already applied).
-The native library links libstdc++ statically and `linux/native/glibc_compat.c` maps the C23 `strtol` and `scanf` names,
-`fmod` and `arc4random` that Ubuntu 24.04's headers pick to older glibc symbols, so the build needs only glibc 2.35 (Ubuntu
-22.04, Debian 12 or newer). `linux/package.sh` writes `pc/build/linux-release/AbsentMotion-<version>-linux-<arm64|x86_64>.deb`,
-`.AppImage` and `.tar.gz` (`linux/README.md` lists what it changes in the Compose `.deb` and what the start script
-`linux/start.sh` and the per-user `linux/install.sh` in the `.tar.gz` do). The `.deb` installs to `/opt/absentmotion`
-with a menu entry and the `.absproj` file type. The packaging tasks always run again, because Compose does not notice
-when only the native library changed. `linux/distro_check.sh` (needs Docker) installs the `.tar.gz` on seven distributions
-and checks that it renders, exports and starts there.
-
-**Start-up class archive.** The Java runtime that Compose links in has no class-data-sharing archive,
-so `createRuntimeImage` makes one in the runtime image itself, which `createDistributable` and `packageDeb`
-all copy: it copies the build JDK's `java` launcher into the image for a moment, runs it with the app's GC options and
-`-Xshare:dump`, which writes `classes_nocoops.jsa` (the name the JVM looks for with ZGC) next to the runtime's
-`libjvm`/`jvm.dll`, then removes the launcher again; the log line `start-up archive: ...` shows its size. On top of that
-the app's own classes go into a per-user archive the JVM writes when the app quits the first time
-(`-XX:+AutoCreateSharedArchive`): on Windows `app-<key>.jsa` in the install folder, named in the app's `jvmArgs` (the key
-is the build time in hex, so every build gets a fresh name, and the app deletes older ones), on Linux in
-`~/.cache/absentmotion` through `linux/start.sh`. A JDK 21 dynamic archive is only made when none exists and is not
-rebuilt when it no longer matches, which is why the file name carries the key. A Mac build for a release
-(`-Ptarget=macos-<arch>`) gets the same base archive in its runtime image and no app archive, because the signed app must not be
-written to; `installMac` keeps making its own full archive in the installed copy. The runtime image also carries `jdk.localedata`, so dates use each language's own month names and order, and `jdk.management`, so the AI time and memory checks see the computer's real memory.
-
-**Timing tests.** `AM_TIMING=1 ./gradlew test --tests app.absentmotion.pc.ExportTimingTest` exports a 10-second 1080x1920
-scene (a video, a picture and four effects) and prints frames per second for each stage (engine drawing and read-back,
-hand-over to the encoder, colour conversion, the hardware and the software encoder, the whole export) and the export screen's time
-estimate; `AM_TIMING_SECONDS` shortens the scene and `AM_SOFTWARE_RENDER=1` draws on the CPU. `AM_TIMING=1 ./gradlew test
---tests app.absentmotion.pc.FirstProjectTimingTest` opens two new projects from the home screen and prints the time to the
-editor's first frame (`AM_TIMING_PRELOAD=off` turns the background start-up preload off, `AM_TIMING_IDLE_MS` sets how long
-the home screen waits first). Without `AM_TIMING` both are skipped.
-
-Tests: run them as a normal user (as root the read-only-folder test cannot make saving fail) with `pc/build` on a file system
-that honours folder permissions (a Docker Desktop bind mount does not; a `tmpfs` mount on `pc/build/save-failed-data` does).
-`DeskParityRoundTest.filesFromTheSystemOpenOrImport` hangs headless on Linux; leave it out by passing `--tests` for every other
-class and method. Without any Vulkan driver the engine draws on the CPU, and frame blending, optical-flow smoothing, motion
-blur smoothing and Datamosh fail (they need a GPU), so install `mesa-vulkan-drivers` for the tests and run them with
-`AM_VULKAN_CPU=1` (the engine skips a software Vulkan driver otherwise) and a UTF-8 locale (`LC_ALL=C.UTF-8`; without one, file
-names outside ASCII fail). Two sound tests need a
-real sound card and one AAC test expects the bit rate of the macOS and Windows encoders; the AAC encoder on Linux writes far
-fewer bits for the quiet test clip.
-
-
-## 10. Updating the desktop apps
-
-The desktop app updates itself in one step: Settings > Updates > Check for Update, then Download update, then Install and
-restart. It saves the open project, closes, replaces itself and opens again. Nothing is installed through a wizard.
-
-| System | Installed by | What the update installs | How it is applied |
-|---|---|---|---|
-| Windows | the setup (`-windows-x64-setup.exe`) | `AbsentMotion-<v>-windows-x64.ampack` | a copy of the installed `AbsentMotionSetup.exe` runs with `--update`: it unpacks and checks the new version next to the app, waits for the app to close, swaps the folders and opens the app again (`windows/README.md`) |
-| Windows, installed from an MSI (5.4.3 and older) | per-user MSI | from 5.3: `AbsentMotion-<v>-windows-x64-setup.exe`; 5.0.3 to 5.2.3: none, releases no longer carry an MSI | from 5.3 the downloaded setup runs with `--update` and moves the install off Windows Installer; 5.0.3 to 5.2.3 download the setup and open it, and the setup takes over the MSI install |
-| macOS | DMG, app in a user-writable folder | `AbsentMotion-<v>-macos-<arch>-update.zip` (the signed `.app`, made with `ditto -c -k --keepParent`) | the app is unpacked next to the installed one, checked with `codesign --verify`, then a shell script swaps the folders and runs `open` |
-| Linux, user install (`install.sh`) | `.tar.gz` | `AbsentMotion-<v>-linux-<arch>.tar.gz` | the folder `~/.local/opt/absentmotion` is swapped and `install.sh` refreshes the menu entry |
-| Linux AppImage | `.AppImage` | `AbsentMotion-<v>-linux-<arch>.AppImage` | the file is replaced in place |
-| Linux `.deb` | package | `AbsentMotion-<v>-linux-<arch>.deb` | after the app has closed, `pkexec apt-get install -y <file>` asks for the password in the system dialog and the app is started again; without `pkexec` the file is opened for the package installer |
-| macOS in a protected folder, Windows without a launcher path | manual | the usual installer, opened for the user | as before (open the file) |
-| Android | APK | `AbsentMotion-<v>-foss.apk` and the other APKs | `PackageInstaller` with `USER_ACTION_NOT_REQUIRED`: no dialog on Android 12+ when the OS allows it, a notification opens the app afterwards |
-
-The helper scripts are small and live in the app (`DeskUpdateInstall.kt`), so every release carries the updater that installs
-the next one. A release that needs a newer updater sets `minUpdater` in the signed list; older apps then tell the user to
-download the installer instead.
-
-**Trust.** Desktop updates are accepted only when `update-manifest.json` and `update-manifest.json.sig` are in the same
-release and the signature verifies against a public key built into the app (`UPDATE_KEYS` in `DeskUpdateTrust.kt`). The list
-holds the size and SHA-256 of every desktop file; the downloaded file must match it and the GitHub asset digest. A desktop release without the list is refused for every file kind. Android does
-not use the list: the system checks the APK signature. The private key is a raw Ed25519 key kept outside the repository and
-backed up offline; losing it means every installed desktop copy must be reinstalled by hand once.
-
-```
-java tools/UpdateSign.java keygen <private-key-file> <public-key-file>
-java tools/UpdateSign.java manifest <version> <min-updater> <private-key-file> <out-dir> <desktop-file>...
-java tools/UpdateSign.java verify <out-dir>/update-manifest.json <out-dir>/update-manifest.json.sig <public-key-file>
-```
-
-Run `manifest` last, after every desktop file of the release is final (the Windows setup and `.ampack`, both macOS update zips and both DMGs, the `.deb`s,
-AppImages and tarballs; a file that is missing from the list cannot be downloaded by the app), and upload both output files with the release. Key rotation: ship an app with both public keys in `UPDATE_KEYS`,
-sign with the new key once most users have it.
-
-**Testing an update without a release.** A loopback-only test feed is read from `-Dam.updateFeed=http://127.0.0.1:<port>` (set
-through `JAVA_TOOL_OPTIONS` for a packaged app). The feed is a folder with `releases.json` (a GitHub-style list, asset URLs
-`http://127.0.0.1:<port>/download/<tag>/<file>`) and `download/<tag>/` holding the files and the signed list. A throwaway key
-can be trusted for that feed only with `-Dam.updateKey=<base64 public key>`; neither property has any effect on a normal install.
-Android debug builds read `updatefixture` from the intent (`TestHooks`).
