@@ -333,6 +333,57 @@ pub fn simplex_noise2(x: f64, y: f64, standard: bool) -> f64 {
     70.0 * sum
 }
 
+/// C ABI used by shared/cpp/easing_rust.cpp. The layout of `CEasing` matches `am::Easing`.
+pub mod ffi {
+    use super::*;
+    use std::ffi::{CStr, c_char};
+
+    #[repr(C)]
+    pub struct CEasing {
+        pub kind: i32,
+        pub p: [f32; 8],
+        pub count: i32,
+        pub reversals: i32,
+    }
+
+    const KINDS: [Kind; 8] = [
+        Kind::Linear, Kind::CubicBezier, Kind::Bounce, Kind::Elastic,
+        Kind::Cyclic, Kind::Random, Kind::Step, Kind::ElasticStep,
+    ];
+
+    /// # Safety
+    /// `text` is null or a NUL-terminated string; `out` points to a writable `CEasing`.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn am_parse_easing(text: *const c_char, out: *mut CEasing) {
+        let e = if text.is_null() {
+            Easing::default()
+        } else {
+            parse_easing(&unsafe { CStr::from_ptr(text) }.to_string_lossy())
+        };
+        let c = CEasing { kind: e.kind as i32, p: e.p, count: e.count as i32, reversals: e.reversals };
+        unsafe { out.write(c) };
+    }
+
+    /// # Safety
+    /// `easing` points to a valid `CEasing`.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn am_ease(easing: *const CEasing, time: f32) -> f32 {
+        let c = unsafe { &*easing };
+        let e = Easing {
+            kind: KINDS.get(c.kind as usize).copied().unwrap_or_default(),
+            p: c.p,
+            count: c.count.clamp(0, 8) as usize,
+            reversals: c.reversals,
+        };
+        ease(&e, time)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn am_simplex_noise2(x: f64, y: f64, standard: bool) -> f64 {
+        simplex_noise2(x, y, standard)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

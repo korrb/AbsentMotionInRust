@@ -49,12 +49,32 @@ add_library(deep_filter OBJECT deepfilter/deepfilter.cpp)
 set_target_properties(deep_filter PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(deep_filter PRIVATE -O3 -fvisibility=hidden)
 
-add_library(amengine SHARED ndk_images.cpp preview.cpp bones.cpp camera.cpp depth.cpp drawing.cpp effects.cpp easing.cpp encoder_copy.cpp engine.cpp gl_yuv.cpp interpolation.cpp jni.cpp light.cpp model.cpp motion.cpp particles.cpp pieces3d.cpp scene.cpp scenes3d.cpp shapes.cpp styles.cpp text.cpp textanim.cpp warp.cpp xml.cpp denoise_jni.cpp audio_dsp.cpp audio_fx_jni.cpp)
+# Easing is written in Rust (shared/rust/am_easing).
+find_program(CARGO cargo REQUIRED)
+if(ANDROID_ABI STREQUAL "armeabi-v7a")
+    set(RUST_TARGET armv7-linux-androideabi)
+elseif(ANDROID_ABI STREQUAL "x86_64")
+    set(RUST_TARGET x86_64-linux-android)
+else()
+    set(RUST_TARGET aarch64-linux-android)
+endif()
+set(RUST_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../rust)
+set(EASING_LIB ${CMAKE_CURRENT_BINARY_DIR}/rust/${RUST_TARGET}/release/libam_easing.a)
+add_custom_command(OUTPUT ${EASING_LIB}
+    COMMAND ${CARGO} rustc --release --lib --crate-type staticlib --target ${RUST_TARGET}
+        --manifest-path ${RUST_DIR}/am_easing/Cargo.toml --target-dir ${CMAKE_CURRENT_BINARY_DIR}/rust
+    DEPENDS ${RUST_DIR}/am_easing/src/lib.rs ${RUST_DIR}/am_easing/Cargo.toml
+    VERBATIM)
+add_custom_target(am_easing_rust DEPENDS ${EASING_LIB})
+
+add_library(amengine SHARED ndk_images.cpp preview.cpp bones.cpp camera.cpp depth.cpp drawing.cpp effects.cpp easing_rust.cpp encoder_copy.cpp engine.cpp gl_yuv.cpp interpolation.cpp jni.cpp light.cpp model.cpp motion.cpp particles.cpp pieces3d.cpp scene.cpp scenes3d.cpp shapes.cpp styles.cpp text.cpp textanim.cpp warp.cpp xml.cpp denoise_jni.cpp audio_dsp.cpp audio_fx_jni.cpp)
 target_include_directories(amengine PRIVATE ${SKIA_DIR} ${SKIA_DIR}/third_party/externals/expat/expat/lib ${SKIA_DIR}/third_party/externals/icu/source/common)
 target_compile_definitions(amengine PRIVATE
     NDEBUG SK_GANESH SK_GRAPHITE SK_VULKAN SK_GL SK_ENABLE_PRECOMPILE SK_DISABLE_TRACING
     VK_USE_PLATFORM_ANDROID_KHR XML_STATIC U_DISABLE_RENAMING=1 U_STATIC_IMPLEMENTATION U_USING_ICU_NAMESPACE=0)
 target_compile_options(amengine PRIVATE -O2 -fno-rtti -fno-exceptions -fvisibility=hidden -Wall)
+add_dependencies(amengine am_easing_rust)
+target_link_libraries(amengine PRIVATE ${EASING_LIB} dl)
 
 set(SKIA_LIBS skparagraph skshaper skunicode_core skunicode_icu skia pathops skcms freetype2 harfbuzz icu png jpeg webp wuffs zlib expat cpu-features)
 if(ANDROID_ABI STREQUAL "x86_64")
