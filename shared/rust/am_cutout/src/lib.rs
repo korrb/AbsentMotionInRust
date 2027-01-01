@@ -381,6 +381,10 @@ pub fn refine(
     h: usize,
     cancel: &AtomicBool,
 ) -> i32 {
+    // An empty picture has no pixels to change, and slicing its rows would panic.
+    if width == 0 || height == 0 {
+        return i32::from(cancel.load(Ordering::Relaxed));
+    }
     let low = w * h;
     let mut fore = vec![0.0_f32; low * 3];
     let mut back = vec![0.0_f32; low * 3];
