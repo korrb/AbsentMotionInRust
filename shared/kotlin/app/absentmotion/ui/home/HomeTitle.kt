@@ -29,7 +29,7 @@ import app.absentmotion.ui.theme.Am
 import kotlinx.coroutines.launch
 
 internal object TitleTrick {
-    const val WORD = "AbsentMotion"
+    const val WORD = "AbsentMotion In Rust"
     const val SHORT = "ABM"
     const val LENGTH_MS = 3700
     const val LOGO_DP = 32f

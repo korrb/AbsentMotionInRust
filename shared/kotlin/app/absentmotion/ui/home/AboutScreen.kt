@@ -100,7 +100,7 @@ internal fun AboutPage(onClose: () -> Unit, onLicences: () -> Unit, onWhatsNew: 
             val room = maxWidth
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.widthIn(max = room * 0.66f)) {
-                    Text("AbsentMotion", color = Am.Navy, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text("AbsentMotion In Rust", color = Am.Navy, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                     if (version.isNotEmpty()) Text(stringResource(if (Tier.compatible) R.string.about_version_compatible else R.string.about_version, version.keptLeftToRight()),
                         Modifier.padding(top = 2.dp), color = Am.HomeMid, fontSize = 14.sp)
                     if (notes != null) Box(
@@ -137,7 +137,7 @@ internal fun AboutPage(onClose: () -> Unit, onLicences: () -> Unit, onWhatsNew: 
                 Icon(HomeIcons.ChevronRight, null, Modifier.size(24.dp), tint = Am.HomeMid)
             }
             Spacer(Modifier.height(24.dp))
-            Link(stringResource(R.string.project_home_page), HOME_PAGE)
+            Link(stringResource(R.string.project_home_page), "https://github.com/korrb/AbsentMotionInRust")
             Spacer(Modifier.height(16.dp))
             Link(stringResource(R.string.about_website), WEBSITE)
             Spacer(Modifier.height(24.dp))

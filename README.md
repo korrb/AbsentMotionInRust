@@ -1,246 +1,84 @@
 <p align="center">
-  <img src="docs/logo.png" alt="AbsentMotion" width="128" height="128">
+  <img src="docs/logo.png" alt="AbsentMotion In Rust" width="128" height="128">
 </p>
 
-# AbsentMotion
+# AbsentMotion In Rust
+
+A free, open-source motion graphics, animation and video editor for Android, with its engine being moved from C++ to Rust,
+one module at a time.
+
+This is an **unofficial fork** of [AbsentMotion](https://github.com/Comett1225/AbsentMotion) by the AbsentMotion authors.
+The app and its features are their work. This fork is not affiliated with or endorsed by them.
 
 <p align="center">
-  <a href="https://github.com/Comett1225/AbsentMotion/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/Comett1225/AbsentMotion?label=latest%20version&style=for-the-badge&color=f07850"></a>
-  <a href="https://github.com/Comett1225/AbsentMotion/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Comett1225/AbsentMotion/total?label=downloads&style=for-the-badge&color=2b2b33"></a>
-  <a href="LICENSE"><img alt="Licence: Apache-2.0" src="https://img.shields.io/badge/licence-Apache--2.0-2b2b33?style=for-the-badge"></a>
-  <a href="#requirements"><img alt="Android 8 and newer" src="https://img.shields.io/badge/Android-8%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white"></a>
-</p>
-<p align="center">
-  <a href="https://absentmotion.com/"><img alt="Download for your phone" src="https://img.shields.io/badge/Download-for%20your%20phone-f07850?style=for-the-badge"></a>
-  <a href="https://absentmotion.com/roadmap.html"><img alt="Roadmap" src="https://img.shields.io/badge/Roadmap-what%27s%20next-7b61ff?style=for-the-badge"></a>
-  <a href="https://absentmotion.com/guide.html"><img alt="Guide and docs" src="https://img.shields.io/badge/Guide-and%20docs-2b2b33?style=for-the-badge"></a>
-  <a href="https://forms.gle/6bY8KBPMKc2iUypV6"><img alt="Report a bug" src="https://img.shields.io/badge/Report-a%20bug-2b2b33?style=for-the-badge"></a>
-  <a href="https://forms.gle/5ZohVpB2eBPvzhu4A"><img alt="Suggest a feature" src="https://img.shields.io/badge/Suggest-a%20feature-2b2b33?style=for-the-badge"></a>
-  <a href="https://absentmotion.com/effects/index.html"><img alt="All effects" src="https://img.shields.io/badge/All-effects-2b2b33?style=for-the-badge"></a>
-  <a href="https://github.com/Comett1225/AbsentMotion/releases"><img alt="All versions" src="https://img.shields.io/badge/All-versions-2b2b33?style=for-the-badge"></a>
-</p>
-<p align="center">
-  <a href="https://discord.gg/xXEHj8Sx8X"><img alt="Join the Discord" src="https://img.shields.io/badge/Discord-Join%20the%20AbsentMotion%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
-  <br>
-  <sub>Found a bug or have an idea? Come tell us on Discord.</sub>
-</p>
-
-AbsentMotion is a free, open-source alternative to CapCut and Alight Motion: a motion graphics, animation and video
-editor for Android phones and tablets. For now, Android is the only supported platform. Everything runs on your device and it works without
-an internet connection. There is no subscription, no account and no advertising, and your projects never leave your device.
-Other platform versions are not included or supported in this repository.
-
-<p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="The editor: a photo with a title on the timeline, keyframes shown as diamonds" width="280">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="The editor with a photo and a title on the timeline" width="280">
   &nbsp;&nbsp;
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Effect parameters on a layer" width="280">
 </p>
-<p align="center"><sub>Photo: Ruby Mountain reflected in Diablo Lake, public domain (CC0), Wikimedia Commons.</sub></p>
 
-## What it does
+## Rust port status
 
-<details>
-<summary><strong>Layers and a timeline</strong></summary>
+The goal is to keep the look and behaviour the same. The user interface stays in Kotlin; only engine code is ported.
 
-Shapes, text, images, video, audio, freehand drawings, groups, reusable elements, 3D models, lights and null objects, with trimming, splitting, moving and stretching several clips at once, parenting, groups you can open and ungroup, clipping masks, label colours, named markers, slide-to-select and frame-accurate snapping. Choose **Layers** (one line per layer) or **Tracks** (clips share a line, like in a video editor) for each project.
+| Module (`shared/rust`) | What it does | Used by the app |
+|---|---|---|
+| `am_easing` | Keyframe easing and noise | Yes |
+| `am_warp` | Warp effect geometry | Yes |
+| `am_textanim` | Text animation | Yes |
+| `am_audio_dsp` | Audio effects | Not yet, C++ is used |
+| `am_cutout` | Background removal pixel work | Not yet, C++ is used |
+| `am_particles` | Particle effect | Not yet, C++ is used |
+| `am_frames` | Frame timing | Not yet, C++ is used |
 
-</details>
+`am_ffi` links the modules in use into one static library for the C++ engine. Most of the engine is still C++, and
+Skia, ncnn, whisper.cpp and other third-party libraries stay as they are.
 
-<details>
-<summary><strong>Keyframes with easing</strong></summary>
+No speed or memory improvement has been measured. This is a port in progress, not a faster build.
 
-Any value (position, size, rotation, 3D tilt, skew, opacity, colour, shape and effect parameters) can be keyframed. Easing is a cubic Bezier, bounce, elastic, cyclic, random or stepped curve, edited with handles on a graph.
+## Features
 
-</details>
-
-<details>
-<summary><strong>More than 260 effects</strong></summary>
-
-Colour, blur, distort, stylize, noise, keying, Move (Auto-Shake, Oscillate, Swing, Spin, Random Displacement, Random Jitter, Pulse, Echo, Offset, Move Along Path, true motion blur, Parenting Helper, Scale Assist), Repeat (linear, radial, grid, along a path, scatter, with a delay and random variation per copy), 3D objects (cube, sphere, torus, prisms, raster extrude and more), Text (typewriter reveal, per-letter transforms, shaking letters, talking blips, font weight, scramble, count up, timecode), ASCII art, Copy Background (an adjustment layer), VHS, Datamosh, Glass, Displacement Map, **2D Bones** (bend a picture like a puppet), **Audio React** and **Audio Spectrum** (effects that follow the sound) and many more, with animated previews, presets and a "New" category. More effects come in packs from **More Effects** and the **Community**, made by creators and signed by AbsentMotion. [Check out all the effects](https://absentmotion.com/effects/index.html).
-
-</details>
-
-<details>
-<summary><strong>Transitions and animations</strong></summary>
-
-One-tap transitions between clips (sorted into Basic, Slide, Wipe, Zoom & Spin, Blur, Light & Colour, Shake and Glitch) and dozens of In / Out / Loop animations for any layer, written as ordinary keyframes you can edit. **Loops** repeat or ping-pong any keyframed setting, and **Bone Dynamics** makes hair, tails and clothes on rigged models trail behind their bones.
-
-</details>
-
-<details>
-<summary><strong>Shapes and drawing</strong></summary>
-
-Parametric shapes, vector paths with point editing and animated (rotoscoping) masks, SVG import, freehand pen, brush, fill and eraser, borders, shadows, gradients and blend modes. **Colour palettes** in every colour picker: make them from a picture or a palette file (.gpl, .ase, .act, .pal or hex), sort and lock them, and export them as PNG, .gpl or .ase.
-
-</details>
-
-<details>
-<summary><strong>Text</strong></summary>
-
-Text layers with spacing and alignment, 50 fonts built in and 100 more to download from Google Fonts. Letters can shake on their own, type out with a blip for each letter like game dialogue, and change weight with variable fonts.
-
-</details>
-
-<details>
-<summary><strong>Video tools</strong></summary>
-
-Speed ramps with presets and freeze frames, motion tracking, Face Tracking and Object Tracking (keeps a person, character or car in frame), background removal for photos and videos, **Split into layers** (AI puts each part of a picture on its own layer), **Smooth Slowmo** (AI slow motion down to 0.1x), frame blending and optical-flow slow motion, preview copies for heavy 4K videos, **Auto reframe** (wide video to tall or square, following the subject), **Depth Map**, and an in-app camera.
-
-</details>
-
-<details>
-<summary><strong>Camera layers</strong></summary>
-
-A 3D camera that works like Alight Motion's, showing the world around the frame, with perspective or orthographic projection, focus blur, fog, motion blur and one-tap Camera Moves (push in, pull out, orbit, pan, dolly zoom, handheld). Layers in 3D sort by their distance from the camera, the camera tilts and orbits around the scene, and Ambient, Directional and Point lights shade 3D models and 3D effects. With **Sort by piece**, the pieces of 3D Scatter and 3D Fracture, the faces of 3D models and 3D particles sort one by one with other layers, so objects pass through each other. 3D objects turn with your fingers, 3D models can have realistic materials, and **3D view** looks at the whole scene from any side.
-
-</details>
-
-<details>
-<summary><strong>Imports from other programs</strong></summary>
-
-Photoshop files (`.psd`, `.psb`) with layers, groups, masks and blend modes, Lottie animations (`.json`, `.lottie`), and timelines from Final Cut Pro (`.fcpxml`), DaVinci Resolve and Premiere (`.edl`, `.otio`).
-
-**Adobe Animate:** open `.fla` files from Flash CS5 and later: shapes, symbols, pictures, classic tweens, masks and sounds become layers and keyframes, and a report lists what came over and what was left out.
-
-</details>
-
-<details>
-<summary><strong>Audio</strong></summary>
-
-Audio layers and the sound of video clips, a waveform view, volume, audio effects (EQ, filters, reverb, echo, compressor, noise gate, limiter, bass boost, with presets and keyframes), volume up to 500%, **Beat Markers** with a live waveform and BPM, **Beat Link** (beats drive a layer's size, shake, rotation or flash), **Split Voice and Music**, voice recording while the project plays, and AI noise reduction.
-
-</details>
-
-<details>
-<summary><strong>Offline text to speech and auto captions</strong></summary>
-
-**Offline text to speech** with the voices already on the device, and **auto captions** with on-device speech recognition in 31 languages (whisper.cpp; the speech model is downloaded once, after the app tells you its size).
-
-</details>
-
-<details>
-<summary><strong>Export</strong></summary>
-
-MP4, MOV, MKV or WebM video (H.264, HEVC, AV1, VP9 or APV, as the phone supports, and ProRes on computers), transparent WebM and MOV videos, audio settings, audio only (WAV, FLAC, M4A, OGG or MP3), animated GIF, image sequences and single frames, for the whole project or only a range, with an option to even out the loudness, a time estimate, a storage check, protection when the phone is hot and a check of every finished video and audio file.
-
-</details>
-
-<details>
-<summary><strong>Tools: Compress, Trim, Extract Audio, Make a GIF and Video Downloader</strong></summary>
-
-**Compress** makes videos and pictures smaller (Low, Medium, High, Custom, or a Discord size), shows the size before and after, and lets you watch the result before saving. **Trim** cuts a video fast without re-encoding, or exactly. **Extract Audio** saves the sound of a video as M4A or MP3. **Make a GIF** turns up to 30 seconds of a video into a GIF. **Video Downloader** saves videos, sounds and pictures from links (YouTube, Instagram, TikTok and more) straight to your gallery or into a project.
-
-</details>
-
-<details>
-<summary><strong>Tablets and Chromebooks</strong></summary>
-
-Layouts for big tablet screens in portrait and landscape, with panels beside the preview. Chromebooks run the Android app, with their own files for Intel and AMD chips.
-
-</details>
-
-<details>
-<summary><strong>Safe projects</strong></summary>
-
-Automatic version history, crash recovery, crash logs that say in one sentence what happened, imported media copied into the project and one-tap backup of every project to a folder that survives reinstalling, or to a WebDAV server (Nextcloud, ownCloud and others).
-
-</details>
-
-<details>
-<summary><strong>31 languages</strong></summary>
-
-English, English (UK), Indonesian, Hindi, Portuguese (Brazil), Portuguese (Portugal), Spanish (Latin America), Spanish (Spain), Filipino, Vietnamese, Thai, Malay, Arabic, Persian, Urdu, Turkish, Russian, Bengali, Japanese, Korean, Chinese (Traditional), Chinese (Simplified), French, German, Italian, Polish, Dutch, Ukrainian, Tamil, Romanian and Telugu, chosen on first start.
-
-</details>
-
-
-## Offline use
-
-AbsentMotion works fully offline and nothing in it depends on the internet. It only goes online for optional things you choose: the font library (you can also add your own fonts), downloading the models of the AI tools (background removal, captions and others), checking for updates, and the Video Downloader.
+- Layers or tracks timeline, keyframes with easing curves
+- More than 260 effects, transitions and animations
+- Shapes, freehand drawing, text with many fonts
+- 3D camera, lights and 3D models
+- Motion tracking, background removal, AI slow motion, auto captions
+- Audio effects, beat markers, voice and music splitting
+- Export to MP4, MOV, MKV, WebM, GIF, image sequences and audio
+- Opens Alight Motion XML and `.amproj`, Adobe Animate `.fla`, PSD, Lottie
+- Works offline, no account, no ads; 31 languages including Indonesian
 
 ## Requirements
 
-Android 13 (API level 33) or newer (tested on Android 16 and 17 and on emulators from Android 13), a 64-bit ARM device (`arm64-v8a`), Vulkan 1.1 or OpenGL ES 3.0 (with OpenGL the heaviest AI tools are left out). The Compatible build runs on Android 8 to 12, and its 32-bit file (`armeabi-v7a`) on phones with a 32-bit system from Android 8. Chromebooks with Intel or AMD chips have `x86_64` files of both builds (`-foss-x86_64.apk`, `-compatible-x86_64.apk`, the latter for Android 9 to 12), without the Video Downloader; the in-app update picks the right one.
+Android 13 or newer on a 64-bit ARM phone or tablet. The original project also has a Compatible build for Android 8 to 12;
+it has not been tested with the Rust modules.
 
-For Android 8 to 12 there is the **Compatible** build (`-compatible.apk`, tested on Android 11). It is the same app
-without Optical flow High, AI Smooth, AI Enhance and AI background removal 2.0.
+## Get a test APK
 
-There are two builds: `foss`, which contains no Google libraries at all, and `compat`, the Compatible build of `foss`
-(with a 32-bit file). The `play` build ended with 4.4; Play installs move to `foss` when they update.
+This fork has no releases yet.
 
+1. Open **Actions**, then **rust-apk**, then **Run workflow**.
+2. When it finishes, download the `rust-apk` artifact and unzip it.
+3. Install the APK. It is a debug build that installs next to the original app, as **AbsentMotion In Rust Test**.
 
-## Roadmap
+## Build it yourself
 
-[Go here for the full roadmap.](https://absentmotion.com/roadmap.html)
+See [`docs/BUILD.md`](docs/BUILD.md). On top of that you need Rust with the Android target:
 
-- **Later:** more physics effects, a pre-render that updates itself after changes, and a documented Tools API.
+```
+rustup target add aarch64-linux-android
+```
 
-## Updates to AbsentMotion
+To test the Rust modules alone:
 
-There will be weekly updates at minimum, whether it's bug patches, improvement to the engine or new features.
+```
+cd shared/rust
+cargo test
+```
 
-## Limits / Problems
+## Credits and licence
 
-AbsentMotion is a young project. Please know these before you rely on it:
+Based on AbsentMotion by the AbsentMotion authors, https://github.com/Comett1225/AbsentMotion
 
-- **Some Alight Motion effects are still missing.** - Please if you're able to, make sure to make an issue for anything that isn't implemented correctly or is broken. If you can't or don't want to use GitHub issues, use the [bug report form](https://forms.gle/6bY8KBPMKc2iUypV6) instead.
-- **It's a new project, so it needs lots of feedback.** Tell us what breaks, what is confusing and what is missing: [GitHub issues](https://github.com/Comett1225/AbsentMotion/issues), the [bug report form](https://forms.gle/6bY8KBPMKc2iUypV6) or the [feature request form](https://forms.gle/5ZohVpB2eBPvzhu4A). Check the [roadmap](https://absentmotion.com/roadmap.html) before suggesting something, it might already be planned.
-
-## Why?
-
-Why did I decide to create this when Alight Motion and CapCut already exist? Just in general I see those companies, specifically Alight Motion as very predatory towards their user base. Shoving ads into your face when you open or press any button for an editor is not something that should happen. Especially not an editor as good as Alight Motion. After, comes the subscriptions on both the CapCut side, and the Alight Motion, offering 'amazing features' if you pay a monthly or sometimes weekly fee. What happens when you can't pay any more or forget to pay, or you're unable to restore your subscription? your project is locked and you can't export it with those PREMIUM features. I do understand that only CapCut has some right to making a subscription as a lot of effects send your videos or images to their servers to process from there quicker, though Alight Motion has no excuse for doing this for some basic features, and even screen resolutions. Why spend money, or watch hundreds of ads, or be in pain from not being able to use a feature on those other platforms, when you're able to download an editor for mobile that contains NONE of those things. 
-
-Everything in this app is completely free, you will pay for NOTHING. You will have NO trackers, NO ads, no subscriptions, NO cloud services or anything. I might add a feature to let you add it to your own cloud storage system of your choice in the future, but for now It's kept just like this.
-
-## File compatibility
-
-AbsentMotion can open scene XML files and `.amproj` packages exported from Alight Motion, and it exports scene XML in the same format. Effects that AbsentMotion does not include are kept in the file and are not drawn. AbsentMotion saves its own packages as `.absproj`. It also imports Adobe Animate `.fla` files from Flash CS5 and later. AbsentMotion is an independent project. It is not affiliated with, endorsed by or sponsored by Adobe, Alight Creative, Alight Motion, ByteDance or CapCut. Adobe Animate, Alight Motion and CapCut are trademarks of their owners. [Alight Motion compatibility](docs/ALIGHT_COMPATIBILITY.md) lists every Alight effect and how it comes across.
-
-## Building
-
-The Android app is in `android/`, with shared Kotlin UI, C++ engine code and assets under `shared/`. The app is built with Gradle
-from the root. Skia is built from source. See [`docs/BUILD.md`](docs/BUILD.md).
-
-## Contributing and security
-
-Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a pull request. To report a security problem, see
-[`SECURITY.md`](SECURITY.md).
-
-## Credits
-
-Thanks to [TrueMotion](https://github.com/Mushroom65/TrueMotion) by Mushroom65, a project based on AbsentMotion, for feature
-ideas, including the Particles effect.
-
-Thanks to [Absent Motion Pro](https://github.com/duplexspy/AbsentMotion-pro) by duplexspy, a project based on AbsentMotion,
-for suggesting online font search.
-
-Thanks to [AbsentMotion](https://github.com/skybord32222/AbsentMotion) by skybord32222, a project based on AbsentMotion, for the
-physics code that Text Physics is built on.
-
-Thanks to [dexkaua](https://github.com/dexkaua/AbsentMotionteste/tree/codex/font-library-desktop) for the desktop font library
-work that informed the font import fixes, and for the [selective Paste Style](https://github.com/dexkaua/AbsentMotion/tree/codex/selective-paste-style)
-work that Paste Style options are based on.
-
-Thanks to [krutkrutaya](https://github.com/krutkrutaya), [sanzydev](https://github.com/sanzydev), [Hada45](https://github.com/Hada45)
-and [Mandrusian](https://github.com/Mandrusian) for the features and fixes they contributed, listed in each release's notes.
-
-Thanks to [Schnitt](https://github.com/fleurdeur/Schnitt), a project based on AbsentMotion, for the ideas behind markers from MIDI files and the swinging bones in
-2D Bones. The code here was written separately.
-
-Thanks to platinumcm ([discord.gg/devizon](https://discord.gg/devizon)) for the preview cache and editing speed-ups they measured
-and shared, and for the ideas behind the sharp paused frame, the Smart Edge mask brush and the proxy storage limit.
-
-Many of the effect pictures use drawings from [Pepper&Carrot](https://www.peppercarrot.com) by David Revoy (CC BY 4.0) and CC0
-photographs. The voice and music splitter uses [Spleeter](https://github.com/deezer/spleeter) models by Deezer, and Depth Map uses
-[Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2). Every source is listed in
+Released under the [Apache License 2.0](LICENSE). Files in this fork have been modified from the original. Keep
+[`NOTICE`](NOTICE) and show its credit if you redistribute it. Third-party software is listed in
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
-
-## Licence
-
-AbsentMotion 5.5 and later is released under the [Apache License 2.0](LICENSE). You may use, change and share it, also in
-closed-source apps, as long as you keep [`NOTICE`](NOTICE) and show its credit, "Based on AbsentMotion by the AbsentMotion
-authors, https://github.com/Comett1225/AbsentMotion", where your app lists licences or credits. Versions 5.0 to 5.4.6 were
-released under the GNU General Public License v3.0 (GPL-3.0) and stay under it; 4.x and earlier were released under the
-Apache License 2.0. Some media decoders in FFamp are based on FFmpeg and stay under the LGPL (listed in FFamp's
-`LGPL_FILES.md`). See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the third-party software it uses (Skia,
-whisper.cpp, RNNoise, AndroidX Compose and others) and their licences.
