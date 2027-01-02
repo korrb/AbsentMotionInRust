@@ -49,7 +49,7 @@ add_library(deep_filter OBJECT deepfilter/deepfilter.cpp)
 set_target_properties(deep_filter PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(deep_filter PRIVATE -O3 -fvisibility=hidden)
 
-# Easing, warp and textanim are written in Rust (shared/rust).
+# Easing, warp, textanim and cutout are written in Rust (shared/rust).
 find_program(CARGO cargo REQUIRED)
 if(ANDROID_ABI STREQUAL "armeabi-v7a")
     set(RUST_TARGET armv7-linux-androideabi)
@@ -202,11 +202,12 @@ foreach(shader ${RIFE_SHADERS})
     list(APPEND RIFE_SHADER_HEADERS ${header})
 endforeach()
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/rife_warp)
-add_library(absent_ai SHARED ai_jni.cpp cutout.cpp inpaint.cpp dpdfnet_jni.cpp dpdfnet/dpdfnet.cpp ${RIFE_WARP_DIR}/warp.cpp ${RIFE_SHADER_HEADERS})
+add_library(absent_ai SHARED ai_jni.cpp cutout_rust.cpp inpaint.cpp dpdfnet_jni.cpp dpdfnet/dpdfnet.cpp ${RIFE_WARP_DIR}/warp.cpp ${RIFE_SHADER_HEADERS})
 target_include_directories(absent_ai PRIVATE ${RIFE_WARP_DIR} ${CMAKE_CURRENT_BINARY_DIR}/rife_warp)
 target_compile_options(absent_ai PRIVATE -O3 -g0 -fno-rtti -fno-exceptions -fvisibility=hidden -ffunction-sections -fdata-sections)
 set_source_files_properties(${RIFE_WARP_DIR}/warp.cpp PROPERTIES COMPILE_OPTIONS -fopenmp)
-target_link_libraries(absent_ai PRIVATE ncnn rnnoise -Wl,--gc-sections -Wl,--exclude-libs,ALL jnigraphics log)
+add_dependencies(absent_ai am_rust)
+target_link_libraries(absent_ai PRIVATE ${RUST_LIB} ncnn rnnoise -Wl,--gc-sections -Wl,--exclude-libs,ALL jnigraphics log)
 
 set(FFAMP_DIR ${CMAKE_CURRENT_LIST_DIR}/../../third_party/FFamp)
 if(ANDROID AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND EXISTS ${FFAMP_DIR}/include/absent/android.h)

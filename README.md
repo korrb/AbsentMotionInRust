@@ -26,7 +26,7 @@ The goal is to keep the look and behaviour the same. The user interface stays in
 | `am_warp` | Warp effect geometry | Yes |
 | `am_textanim` | Text animation | Yes |
 | `am_audio_dsp` | Audio effects | Not yet, C++ is used |
-| `am_cutout` | Background removal pixel work | Not yet, C++ is used |
+| `am_cutout` | Background removal pixel work | Yes |
 | `am_particles` | Particle effect | Not yet, C++ is used |
 | `am_frames` | Frame timing | Not yet, C++ is used |
 

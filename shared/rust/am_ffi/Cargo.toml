@@ -8,3 +8,4 @@ edition = "2024"
 am_easing = { path = "../am_easing" }
 am_warp = { path = "../am_warp" }
 am_textanim = { path = "../am_textanim" }
+am_cutout = { path = "../am_cutout" }

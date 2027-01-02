@@ -572,6 +572,105 @@ fn try_refine(
     Some(0)
 }
 
+/// C ABI used by shared/cpp/cutout_rust.cpp.
+mod ffi {
+    use super::*;
+    use std::slice::{from_raw_parts, from_raw_parts_mut};
+
+    fn size_of(v: i32) -> usize {
+        v.max(0) as usize
+    }
+
+    // Bytes a picture touches: the last row may stop before a full stride.
+    fn picture_len(stride: usize, width: usize, height: usize) -> usize {
+        if width == 0 || height == 0 { 0 } else { (height - 1) * stride + width * 4 }
+    }
+
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn am_cutout_letterbox(width: i32, height: i32, size: i32, out: *mut i32) {
+        let b = letterbox(width, height, size);
+        unsafe { from_raw_parts_mut(out, 4) }.copy_from_slice(&[b.left, b.top, b.width, b.height]);
+    }
+
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn am_cutout_unpremultiply(rgba: *mut u8, stride: usize, width: i32, height: i32) {
+        let (width, height) = (size_of(width), size_of(height));
+        let len = picture_len(stride, width, height);
+        if len > 0 {
+            unpremultiply(unsafe { from_raw_parts_mut(rgba, len) }, stride, width, height);
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn am_cutout_net_input(
+        rgba: *const u8,
+        stride: usize,
+        width: i32,
+        height: i32,
+        size: i32,
+        letter: *const i32,
+        planes: *mut f32,
+    ) -> bool {
+        let (width, height, size) = (size_of(width), size_of(height), size_of(size));
+        let len = picture_len(stride, width, height);
+        if len == 0 || size == 0 {
+            return false;
+        }
+        let l = unsafe { from_raw_parts(letter, 4) };
+        let b = Letterbox { left: l[0], top: l[1], width: l[2], height: l[3] };
+        net_input(
+            unsafe { from_raw_parts(rgba, len) },
+            stride,
+            width,
+            height,
+            size,
+            &b,
+            unsafe { from_raw_parts_mut(planes, 3 * size * size) },
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn am_cutout_clean(alpha: *mut f32, w: i32, h: i32) {
+        let (w, h) = (size_of(w), size_of(h));
+        if w > 0 && h > 0 {
+            clean(unsafe { from_raw_parts_mut(alpha, w * h) }, w, h);
+        }
+    }
+
+    /// `cancel` points at a C++ std::atomic<bool>, which has the layout of AtomicBool.
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn am_cutout_refine(
+        rgba: *mut u8,
+        stride: usize,
+        width: i32,
+        height: i32,
+        alpha: *const f32,
+        w: i32,
+        h: i32,
+        cancel: *const AtomicBool,
+    ) -> i32 {
+        let (width, height, w, h) = (size_of(width), size_of(height), size_of(w), size_of(h));
+        let cancel = unsafe { &*cancel };
+        let len = picture_len(stride, width, height);
+        if len == 0 {
+            return i32::from(cancel.load(Ordering::Relaxed));
+        }
+        if w == 0 || h == 0 {
+            return -2;
+        }
+        refine(
+            unsafe { from_raw_parts_mut(rgba, len) },
+            stride,
+            width,
+            height,
+            unsafe { from_raw_parts(alpha, w * h) },
+            w,
+            h,
+            cancel,
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
