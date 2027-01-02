@@ -7,3 +7,4 @@ edition = "2024"
 [dependencies]
 am_easing = { path = "../am_easing" }
 am_warp = { path = "../am_warp" }
+am_textanim = { path = "../am_textanim" }
