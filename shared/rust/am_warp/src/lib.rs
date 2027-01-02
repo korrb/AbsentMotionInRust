@@ -4,6 +4,7 @@ use std::f64::consts::PI;
 pub const MAX_PINS: usize = 32;
 pub const MERGE_DISTANCE: f64 = 0.5;
 
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pin {
     pub x: f32,
@@ -29,12 +30,14 @@ impl Default for Pin {
     }
 }
 
+#[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Spot {
     pub at: f32,
     pub beyond: f32,
 }
 
+#[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Start {
     pub at: f32,
@@ -335,18 +338,44 @@ pub fn solve(pins: &[Pin], falloff: f32) -> Bend {
 }
 
 pub fn source(bend: &Bend, x: f64, y: f64) -> (f64, f64) {
-    let vx = x - bend.center_x;
-    let vy = y - bend.center_y;
-    let mut sx = bend.ar * vx - bend.ai * vy + bend.tx;
-    let mut sy = bend.ai * vx + bend.ar * vy + bend.ty;
-    for i in 0..bend.cx.len() {
-        let dx = bend.x[i] - vx;
-        let dy = bend.y[i] - vy;
-        let r = (dx * dx + dy * dy).powf(bend.power);
-        sx += bend.cx[i] * r;
-        sy += bend.cy[i] * r;
+    let m = Motion {
+        center_x: bend.center_x,
+        center_y: bend.center_y,
+        ar: bend.ar,
+        ai: bend.ai,
+        tx: bend.tx,
+        ty: bend.ty,
+        power: bend.power,
+    };
+    source_slices(&m, &bend.x, &bend.y, &bend.cx, &bend.cy, x, y)
+}
+
+/// The scalar part of a `Bend`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct Motion {
+    pub center_x: f64,
+    pub center_y: f64,
+    pub ar: f64,
+    pub ai: f64,
+    pub tx: f64,
+    pub ty: f64,
+    pub power: f64,
+}
+
+fn source_slices(m: &Motion, px: &[f64], py: &[f64], cx: &[f64], cy: &[f64], x: f64, y: f64) -> (f64, f64) {
+    let vx = x - m.center_x;
+    let vy = y - m.center_y;
+    let mut sx = m.ar * vx - m.ai * vy + m.tx;
+    let mut sy = m.ai * vx + m.ar * vy + m.ty;
+    for (((&px, &py), &cx), &cy) in px.iter().zip(py).zip(cx).zip(cy) {
+        let dx = px - vx;
+        let dy = py - vy;
+        let r = (dx * dx + dy * dy).powf(m.power);
+        sx += cx * r;
+        sy += cy * r;
     }
-    (sx + bend.center_x, sy + bend.center_y)
+    (sx + m.center_x, sy + m.center_y)
 }
 
 pub fn mesh_angles(pins: &[Pin]) -> Vec<f32> {
@@ -420,6 +449,80 @@ pub fn mesh_source(pins: &[Pin], angles: &[f32], falloff: f32, x: f64, y: f64) -
         sum += weight;
     }
     (sx / sum, sy / sum)
+}
+
+/// C ABI used by shared/cpp/warp_rust.cpp. Pointers must be valid for the given lengths.
+pub mod ffi {
+    use super::*;
+
+    /// # Safety
+    /// `data` is valid for `n` values, or `n` is 0.
+    unsafe fn slice<'a, T>(data: *const T, n: usize) -> &'a [T] {
+        if n == 0 { &[] } else { unsafe { std::slice::from_raw_parts(data, n) } }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn am_warp_along(distance: f32, length: f32, closed: bool) -> Spot {
+        along(distance, length, closed)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn am_warp_anchor(align: i32, left: f32, right: f32) -> f32 {
+        anchor(align, left, right)
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn am_warp_top_start(x: *const f32, nx: usize, y: *const f32, ny: usize, length: f32) -> Start {
+        top_start(unsafe { slice(x, nx) }, unsafe { slice(y, ny) }, length)
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn am_warp_at_rest(pins: *const Pin, n: usize) -> bool {
+        at_rest(unsafe { slice(pins, n) })
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn am_warp_power(falloff: f32) -> f64 {
+        power(falloff)
+    }
+
+    /// `points` receives x, y, cx, cy: four rows of `MAX_PINS` values. Returns the length of `cx`.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn am_warp_solve(pins: *const Pin, n: usize, falloff: f32, motion: *mut Motion, points: *mut f64) -> usize {
+        let b = solve(unsafe { slice(pins, n) }, falloff);
+        unsafe {
+            motion.write(Motion { center_x: b.center_x, center_y: b.center_y, ar: b.ar, ai: b.ai, tx: b.tx, ty: b.ty, power: b.power });
+            for (row, values) in [&b.x, &b.y, &b.cx, &b.cy].into_iter().enumerate() {
+                std::ptr::copy_nonoverlapping(values.as_ptr(), points.add(row * MAX_PINS), values.len());
+            }
+        }
+        b.cx.len()
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn am_warp_source(motion: *const Motion, px: *const f64, py: *const f64, cx: *const f64, cy: *const f64, n: usize, x: f64, y: f64, out: *mut f64) {
+        unsafe {
+            let (sx, sy) = source_slices(&*motion, slice(px, n), slice(py, n), slice(cx, n), slice(cy, n), x, y);
+            out.write(sx);
+            out.add(1).write(sy);
+        }
+    }
+
+    /// `out` receives `2 * n` values.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn am_warp_mesh_angles(pins: *const Pin, n: usize, out: *mut f32) {
+        let angles = mesh_angles(unsafe { slice(pins, n) });
+        unsafe { std::ptr::copy_nonoverlapping(angles.as_ptr(), out, angles.len()) };
+    }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn am_warp_mesh_source(pins: *const Pin, n: usize, angles: *const f32, falloff: f32, x: f64, y: f64, out: *mut f64) {
+        let (sx, sy) = unsafe { mesh_source(slice(pins, n), slice(angles, 2 * n), falloff, x, y) };
+        unsafe {
+            out.write(sx);
+            out.add(1).write(sy);
+        }
+    }
 }
 
 #[cfg(test)]

@@ -15,6 +15,14 @@ name = "am_easing"
 version = "0.1.0"
 
 [[package]]
+name = "am_ffi"
+version = "0.1.0"
+dependencies = [
+ "am_easing",
+ "am_warp",
+]
+
+[[package]]
 name = "am_frames"
 version = "0.1.0"
 

@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "am_easing",
+    "am_ffi",
     "am_frames",
     "am_particles",
     "am_warp",
