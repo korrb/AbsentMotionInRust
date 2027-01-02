@@ -14,6 +14,14 @@ pub struct Letterbox {
     pub height: i32,
 }
 
+// `vec!` aborts the whole app when memory runs out; this returns None like the C++ null check.
+fn filled<T: Clone>(n: usize, value: T) -> Option<Vec<T>> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(n).ok()?;
+    v.resize(n, value);
+    Some(v)
+}
+
 struct Taps {
     i0: Vec<usize>,
     i1: Vec<usize>,
@@ -21,19 +29,19 @@ struct Taps {
 }
 
 impl Taps {
-    fn new(n_out: usize, n_in: usize, lo: usize, hi: usize) -> Self {
+    fn new(n_out: usize, n_in: usize, lo: usize, hi: usize) -> Option<Self> {
         let len = hi - lo;
-        let mut i0 = Vec::with_capacity(len);
-        let mut i1 = Vec::with_capacity(len);
-        let mut f = Vec::with_capacity(len);
+        let mut i0 = filled(len, 0usize)?;
+        let mut i1 = filled(len, 0usize)?;
+        let mut f = filled(len, 0.0_f32)?;
         for i in lo..hi {
             let s = (((i as f32) + 0.5) * (n_in as f32) / (n_out as f32) - 0.5).max(0.0);
             let a = (s as usize).min(n_in - 1);
-            i0.push(a);
-            i1.push((a + 1).min(n_in - 1));
-            f.push(s - a as f32);
+            i0[i - lo] = a;
+            i1[i - lo] = (a + 1).min(n_in - 1);
+            f[i - lo] = s - a as f32;
         }
-        Self { i0, i1, f }
+        Some(Self { i0, i1, f })
     }
 }
 
@@ -55,15 +63,15 @@ struct Weights {
 }
 
 impl Weights {
-    fn new(in_size: usize, out_size: usize) -> Self {
+    fn new(in_size: usize, out_size: usize) -> Option<Self> {
         let scale = in_size as f64 / out_size as f64;
         let filter = scale.max(1.0);
         let support = 0.5 * filter;
         let span = (0.5 * filter).ceil() as usize * 2 + 1;
-        let mut start = vec![0usize; out_size];
-        let mut count = vec![0usize; out_size];
-        let mut k = vec![0i32; out_size * span];
-        let mut w = vec![0.0_f64; span];
+        let mut start = filled(out_size, 0usize)?;
+        let mut count = filled(out_size, 0usize)?;
+        let mut k = filled(out_size * span, 0i32)?;
+        let mut w = filled(span, 0.0_f64)?;
         for o in 0..out_size {
             let center = (o as f64 + 0.5) * scale;
             let lo = ((center - support + 0.5) as isize).max(0) as usize;
@@ -83,12 +91,12 @@ impl Weights {
                 k[o * span + x] = (0.5 + norm * ((1i64 << PRECISION) as f64)) as i32;
             }
         }
-        Self {
+        Some(Self {
             start,
             count,
             k,
             span,
-        }
+        })
     }
 
     fn apply(&self, o: usize, src: &[u8], step: usize) -> u8 {
@@ -102,10 +110,10 @@ impl Weights {
     }
 }
 
-fn shrink(rgba: &[u8], stride: usize, width: usize, height: usize, w: usize, h: usize, out: &mut [f32]) {
-    let across = Weights::new(width, w);
-    let down = Weights::new(height, h);
-    let mut rows = vec![0u8; height * w * 3];
+fn shrink(rgba: &[u8], stride: usize, width: usize, height: usize, w: usize, h: usize, out: &mut [f32]) -> Option<()> {
+    let across = Weights::new(width, w)?;
+    let down = Weights::new(height, h)?;
+    let mut rows = filled(height * w * 3, 0u8)?;
     for y in 0..height {
         let row = &rgba[y * stride..];
         let dst = &mut rows[y * w * 3..];
@@ -120,12 +128,13 @@ fn shrink(rgba: &[u8], stride: usize, width: usize, height: usize, w: usize, h: 
             out[y * w * 3 + x] = f32::from(down.apply(y, &rows[x..], w * 3)) / 255.0;
         }
     }
+    Some(())
 }
 
-fn box_blur(src: &[f32], dst: &mut [f32], h: usize, w: usize, ch: usize, r: i32) {
+fn box_blur(src: &[f32], dst: &mut [f32], h: usize, w: usize, ch: usize, r: i32) -> Option<()> {
     let line = w * ch;
-    let mut tmp = vec![0.0_f32; h * line];
-    let mut acc = vec![0.0_f64; line.max(ch)];
+    let mut tmp = filled(h * line, 0.0_f32)?;
+    let mut acc = filled(line.max(ch), 0.0_f64)?;
     let size = (2 * r + 1) as f64;
     let h_max = (h - 1) as i32;
     let w_max = (w - 1) as i32;
@@ -164,12 +173,13 @@ fn box_blur(src: &[f32], dst: &mut [f32], h: usize, w: usize, ch: usize, r: i32)
             }
         }
     }
+    Some(())
 }
 
-fn low_fuse(image: &[f32], alpha: &[f32], w: usize, h: usize, fore: &mut [f32], back: &mut [f32]) {
+fn low_fuse(image: &[f32], alpha: &[f32], w: usize, h: usize, fore: &mut [f32], back: &mut [f32]) -> Option<()> {
     let count = w * h;
-    let mut packed = vec![0.0_f32; count * CHANNELS];
-    let mut boxed = vec![0.0_f32; count * CHANNELS];
+    let mut packed = filled(count * CHANNELS, 0.0_f32)?;
+    let mut boxed = filled(count * CHANNELS, 0.0_f32)?;
     for (i, &a) in alpha.iter().enumerate().take(count) {
         let p = &mut packed[i * CHANNELS..(i + 1) * CHANNELS];
         p[0] = a;
@@ -179,7 +189,7 @@ fn low_fuse(image: &[f32], alpha: &[f32], w: usize, h: usize, fore: &mut [f32], 
         }
     }
     let radius = (90.0 * w as f64 / 1024.0) as i32;
-    box_blur(&packed, &mut boxed, h, w, CHANNELS, radius.max(2));
+    box_blur(&packed, &mut boxed, h, w, CHANNELS, radius.max(2))?;
     for (i, &a) in alpha.iter().enumerate().take(count) {
         let s = &boxed[i * CHANNELS..(i + 1) * CHANNELS];
         for c in 0..3 {
@@ -190,6 +200,7 @@ fn low_fuse(image: &[f32], alpha: &[f32], w: usize, h: usize, fore: &mut [f32], 
             back[i * 3 + c] = (b + (1.0 - a) * e).clamp(0.0, 1.0);
         }
     }
+    Some(())
 }
 
 #[inline]
@@ -229,6 +240,8 @@ pub fn unpremultiply(rgba: &mut [u8], stride: usize, width: usize, height: usize
     }
 }
 
+/// Returns false, like the C++, when memory runs out.
+#[must_use]
 pub fn net_input(
     rgba: &[u8],
     stride: usize,
@@ -237,13 +250,14 @@ pub fn net_input(
     size: usize,
     box_: &Letterbox,
     planes: &mut [f32],
-) {
+) -> bool {
     let plane = size * size;
     planes[..3 * plane].fill(0.5);
     let bw = box_.width as usize;
     let bh = box_.height as usize;
-    let ys = Taps::new(bh, height, 0, bh);
-    let xs = Taps::new(bw, width, 0, bw);
+    let (Some(ys), Some(xs)) = (Taps::new(bh, height, 0, bh), Taps::new(bw, width, 0, bw)) else {
+        return false;
+    };
     for y in 0..bh {
         let r0 = &rgba[ys.i0[y] * stride..];
         let r1 = &rgba[ys.i1[y] * stride..];
@@ -265,8 +279,10 @@ pub fn net_input(
             }
         }
     }
+    true
 }
 
+/// Leaves `alpha` unchanged when memory runs out.
 pub fn clean(alpha: &mut [f32], w: usize, h: usize) {
     let n = w * h;
     let reach = ((8.0 * w.max(h) as f64 / 1024.0).round() as usize).max(2);
@@ -275,9 +291,11 @@ pub fn clean(alpha: &mut [f32], w: usize, h: usize) {
     const CEIL: f32 = 0.12;
     const CORE: f32 = 0.6;
     const FAINT: f32 = 0.3;
-    let mut label = vec![-1i32; n];
-    let mut queue = vec![0usize; n];
-    let mut alive = vec![0u8; n];
+    let (Some(mut label), Some(mut queue), Some(mut alive)) =
+        (filled(n, -1i32), filled(n, 0usize), filled(n, 0u8))
+    else {
+        return;
+    };
     let mut found = 0i32;
     for seed in 0..n {
         if alpha[seed] < CEIL || label[seed] >= 0 {
@@ -325,8 +343,14 @@ pub fn clean(alpha: &mut [f32], w: usize, h: usize) {
         return;
     }
     let far = (reach + 1).min(255) as u8;
-    let mut dist: Vec<u8> = alive.iter().map(|&a| if a == 1 { 0 } else { far }).collect();
-    let mut grown = vec![far; n];
+    let (Some(mut dist), Some(mut grown)) = (filled(n, far), filled(n, far)) else {
+        return;
+    };
+    for (d, &a) in dist.iter_mut().zip(&alive) {
+        if a == 1 {
+            *d = 0;
+        }
+    }
     for y in 0..h {
         let row = y * w;
         for x in 0..w {
@@ -370,6 +394,7 @@ pub fn clean(alpha: &mut [f32], w: usize, h: usize) {
     }
 }
 
+/// Returns 0 when done, 1 when cancelled, -2 when memory runs out.
 #[allow(clippy::too_many_arguments)]
 pub fn refine(
     rgba: &mut [u8],
@@ -381,33 +406,47 @@ pub fn refine(
     h: usize,
     cancel: &AtomicBool,
 ) -> i32 {
+    try_refine(rgba, stride, width, height, alpha, w, h, cancel).unwrap_or(-2)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn try_refine(
+    rgba: &mut [u8],
+    stride: usize,
+    width: usize,
+    height: usize,
+    alpha: &[f32],
+    w: usize,
+    h: usize,
+    cancel: &AtomicBool,
+) -> Option<i32> {
     // An empty picture has no pixels to change, and slicing its rows would panic.
     if width == 0 || height == 0 {
-        return i32::from(cancel.load(Ordering::Relaxed));
+        return Some(i32::from(cancel.load(Ordering::Relaxed)));
     }
     let low = w * h;
-    let mut fore = vec![0.0_f32; low * 3];
-    let mut back = vec![0.0_f32; low * 3];
-    let mut al = vec![0.0_f32; (BAND + 2 * FINE) * width];
-    let cols = Taps::new(width, w, 0, width);
+    let mut fore = filled(low * 3, 0.0_f32)?;
+    let mut back = filled(low * 3, 0.0_f32)?;
+    let mut al = filled((BAND + 2 * FINE) * width, 0.0_f32)?;
+    let cols = Taps::new(width, w, 0, width)?;
     {
-        let mut image = vec![0.0_f32; low * 3];
-        shrink(rgba, stride, width, height, w, h, &mut image);
-        low_fuse(&image, alpha, w, h, &mut fore, &mut back);
+        let mut image = filled(low * 3, 0.0_f32)?;
+        shrink(rgba, stride, width, height, w, h, &mut image)?;
+        low_fuse(&image, alpha, w, h, &mut fore, &mut back)?;
     }
     if cancel.load(Ordering::Relaxed) {
-        return 1;
+        return Some(1);
     }
     let mut y0 = 0;
     while y0 < height {
         if cancel.load(Ordering::Relaxed) {
-            return 1;
+            return Some(1);
         }
         let y1 = (y0 + BAND).min(height);
         let ya = y0.saturating_sub(FINE);
         let yb = (y1 + FINE).min(height);
         let n = yb - ya;
-        let rows = Taps::new(height, h, ya, yb);
+        let rows = Taps::new(height, h, ya, yb)?;
         for r in 0..n {
             let a0 = &alpha[rows.i0[r] * w..];
             let a1 = &alpha[rows.i1[r] * w..];
@@ -448,8 +487,8 @@ pub fn refine(
             let c1 = (ex1 + FINE).min(width - 1);
             let span = ex1 - ex0 + 1;
             let wide = c1 - c0 + 1;
-            let mut sums = vec![0.0_f32; CHANNELS * n * span];
-            let mut prod = vec![0.0_f32; CHANNELS * wide];
+            let mut sums = filled(CHANNELS * n * span, 0.0_f32)?;
+            let mut prod = filled(CHANNELS * wide, 0.0_f32)?;
             for r in 0..n {
                 let f0 = &fore[rows.i0[r] * w * 3..];
                 let f1 = &fore[rows.i1[r] * w * 3..];
@@ -530,7 +569,7 @@ pub fn refine(
         }
         y0 += BAND;
     }
-    0
+    Some(0)
 }
 
 #[cfg(test)]
@@ -548,5 +587,14 @@ mod tests {
         let mut px = [128u8, 0, 64, 128];
         unpremultiply(&mut px, 4, 1, 1);
         assert_eq!(px, [255, 0, 128, 128]);
+    }
+
+    #[test]
+    fn out_of_memory_is_reported_not_fatal() {
+        let huge = usize::MAX / 4;
+        let cancel = AtomicBool::new(false);
+        let mut px = [0u8; 4];
+        assert_eq!(refine(&mut px, 4, 1, 1, &[], huge, 1, &cancel), -2);
+        clean(&mut [], huge, 1);
     }
 }
